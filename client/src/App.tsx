@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import type { Trabajo } from './tipos/trabajo.ts';
+import ListaTrabajos from './componentes/ListaTrabajos.tsx';
 
 // URL de la API donde están los trabajos.
 // El proxy de vite.config.ts reenvía /api a http://localhost:3001
@@ -55,15 +56,15 @@ export default function App() {
     );
   }
 
-  // Una vez cargados los datos, mostramos cuántos trabajos hay.
+  // Una vez cargados los datos, mostramos la tabla de trabajos usando el componente ListaTrabajos.
   return (
-    <main className="flex min-h-screen items-center justify-center bg-lime-50">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold text-lime-900">FincaTrack</h1>
-        <p className="mt-2 text-lime-800">Registro de trabajos de la finca de aguacates</p>
-        <p className="mt-4 text-xl text-lime-700">
-          Tienes {trabajos.length} {trabajos.length === 1 ? 'trabajo' : 'trabajos'} registrados
-        </p>
+    <main className="flex min-h-screen items-center justify-center bg-lime-50 p-4">
+      <div className="w-full max-w-4xl">
+        <h1 className="text-4xl font-bold text-lime-900 mb-2">FincaTrack</h1>
+        <p className="text-xl text-lime-800 mb-4">Registro de trabajos de la finca de aguacates</p>
+
+        {/* Componente que muestra todos los trabajos en una tabla */}
+        <ListaTrabajos trabajos={trabajos} />
       </div>
     </main>
   );
