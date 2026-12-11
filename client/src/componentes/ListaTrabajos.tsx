@@ -53,8 +53,23 @@ export default function ListaTrabajos({ trabajos }: { trabajos: Trabajo[] }) {
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-lime-700">
                   {trabajo.fecha}
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-lime-800 font-medium">
-                  {trabajo.tipo}
+                <td className="px-6 py-4 whitespace-nowrap">
+                  {/* Etiqueta de tipo de trabajo con colores según el tipo */}
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                      trabajo.tipo === 'riego'
+                        ? 'bg-blue-100 text-blue-800' // riego: azul
+                        : trabajo.tipo === 'abonado'
+                        ? 'bg-amber-100 text-amber-800' // abonado: ámbar
+                        : trabajo.tipo === 'poda'
+                        ? 'bg-green-100 text-green-800' // poda: verde
+                        : trabajo.tipo === 'tratamiento'
+                        ? 'bg-orange-100 text-orange-800' // tratamiento: naranja
+                        : 'bg-gray-100 text-gray-800' // default
+                    }`}
+                  >
+                    {trabajo.tipo}
+                  </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-lime-700">
                   {trabajo.variedad}
