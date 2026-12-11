@@ -1,65 +1,59 @@
-# FincaTrack
+# 🥑 FincaTrack
 
-Registro de los trabajos de una finca de aguacates (variedades **Hass** y **Bacon**):
-riego, abonado, poda y tratamiento.
+App fullstack para registrar los trabajos de una finca de aguacates (riego, abonado, poda y tratamiento; variedades Hass y Bacon).
 
-## Estructura
+- 🌐 **Web:** https://fincatrack-cyan.vercel.app
+- 📋 **Trello:** https://trello.com/b/8V9lVwnz/fincatrack
 
-```
-client/   Frontend: Vite + React + TypeScript + Tailwind CSS
-server/   API REST: Express + TypeScript (datos en memoria)
-```
+## Tecnologías
 
-## Puesta en marcha
+- **Frontend:** React + TypeScript + Tailwind (Vite), en la carpeta `client`
+- **Backend:** Express + TypeScript, en la carpeta `server`
+- **Despliegue:** Vercel (dos proyectos: web y API)
 
-Hace falta Node.js 20 o superior. Abre dos terminales:
+## Funcionalidades
 
-```bash
-# Terminal 1: API en http://localhost:3001
+- CRUD completo de trabajos (GET, POST, PUT, DELETE)
+- Filtros por tipo y variedad
+- Resumen de trabajos del mes
+
+## Cómo ejecutarlo en local
+
+Necesitas tener instalado **Node.js** y **Git**.
+
+### 1. Descargar el proyecto
+
+~~~powershell
+git clone https://github.com/miguelalonso-dev/fincatrack.git
+cd fincatrack
+~~~
+
+### 2. Arrancar el servidor (API)
+
+En una ventana de PowerShell:
+
+~~~powershell
 cd server
 npm install
 npm run dev
+~~~
 
-# Terminal 2: cliente en http://localhost:5173
+La API queda en http://localhost:3001/api/trabajos
+
+### 3. Arrancar el cliente (web)
+
+En **otra** ventana de PowerShell (deja la del servidor abierta):
+
+~~~powershell
 cd client
 npm install
 npm run dev
-```
+~~~
 
-En desarrollo, Vite reenvía las peticiones a `/api` hacia el servidor, así que desde
-el cliente basta con hacer `fetch('/api/trabajos')`.
+Abre http://localhost:5173 en el navegador.
 
-## API
+> En local, Vite reenvía las peticiones `/api` al puerto 3001 mediante un proxy.
 
-Base: `/api/trabajos`
+## Limitaciones
 
-| Método | Ruta                 | Descripción                                  | Respuesta     |
-| ------ | -------------------- | -------------------------------------------- | ------------- |
-| GET    | `/api/trabajos`      | Lista los trabajos (filtros `?tipo=&variedad=`) | 200           |
-| GET    | `/api/trabajos/:id`  | Devuelve un trabajo                          | 200 / 404     |
-| POST   | `/api/trabajos`      | Crea un trabajo                              | 201 / 400     |
-| PUT    | `/api/trabajos/:id`  | Sustituye los datos de un trabajo            | 200 / 400 / 404 |
-| DELETE | `/api/trabajos/:id`  | Borra un trabajo                             | 204 / 404     |
-
-Cuerpo para POST y PUT:
-
-```json
-{
-  "tipo": "riego",
-  "variedad": "Hass",
-  "fecha": "2026-12-11",
-  "parcela": "Bancal 1",
-  "descripcion": "Riego por goteo, 2 horas"
-}
-```
-
-- `tipo`: `riego`, `abonado`, `poda` o `tratamiento`
-- `variedad`: `Hass` o `Bacon`
-- `fecha`: formato `AAAA-MM-DD`
-- `parcela`: obligatoria
-- `descripcion`: opcional
-
-Los errores de validación devuelven `400` con `{ "error": "...", "detalles": ["..."] }`.
-
-> Los datos se guardan en memoria: al reiniciar el servidor se pierden y se vuelven
-> a cargar cuatro trabajos de ejemplo.
+Los datos se guardan en memoria: al reiniciar el servidor vuelven los datos de ejemplo. La siguiente mejora sería conectar una base de datos.
