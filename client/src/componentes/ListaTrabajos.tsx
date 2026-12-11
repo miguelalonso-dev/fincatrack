@@ -1,97 +1,80 @@
 // Componente ListaTrabajos.
-// Muestra una tabla con todos los trabajos registrados, usando colores verdes con Tailwind.
+// Muestra los trabajos en una tabla con etiquetas de color y botones de editar y borrar.
 
 import type { Trabajo } from '../tipos/trabajo.ts';
 
-/**
- * Componente para listar los trabajos de la finca en una tabla.
- * @param trabajos - Array de objetos tipo Trabajo a mostrar
- */
-export default function ListaTrabajos({ trabajos }: { trabajos: Trabajo[] }) {
-  // Si no hay trabajos, mostramos un mensaje vacío.
-  if (trabajos.length === 0) {
-    return (
-      <section className="bg-lime-50 rounded-lg p-8 shadow-sm border border-lime-100">
-        <p className="text-center text-lg text-lime-700">
-          No hay trabajos registrados aún.
-        </p>
-      </section>
-    );
-  }
+interface PropsLista {
+  trabajos: Trabajo[];
+  onEditar: (trabajo: Trabajo) => void;
+  onBorrar: (trabajo: Trabajo) => void;
+}
 
-  // Tabla con todas las columnas: Fecha, Tipo, Variedad, Parcela y Descripción.
+// Color de la etiqueta según el tipo de trabajo.
+// Record obliga a que estén los cuatro tipos: si falta uno, TypeScript da error.
+const COLORES_TIPO: Record<Trabajo['tipo'], string> = {
+  riego: 'bg-blue-100 text-blue-800',
+  abonado: 'bg-amber-100 text-amber-800',
+  poda: 'bg-green-100 text-green-800',
+  tratamiento: 'bg-orange-100 text-orange-800',
+};
+
+const COLUMNAS = ['Fecha', 'Tipo', 'Variedad', 'Parcela', 'Descripción', 'Acciones'];
+
+export default function ListaTrabajos({ trabajos, onEditar, onBorrar }: PropsLista) {
   return (
-    <section className="bg-lime-50 rounded-lg shadow-sm border border-lime-100">
-      <div className="px-6 py-4 border-b border-lime-200 bg-lime-100">
-        <h2 className="text-xl font-bold text-lime-900">Trabajos registrados</h2>
-      </div>
+    <div className="overflow-hidden rounded-lg bg-lime-100 shadow-sm">
+      <h2 className="px-6 py-4 text-xl font-bold text-lime-900">Trabajos registrados</h2>
 
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-lime-200">
-          <thead className="bg-lime-200">
-            <tr>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-lime-900 uppercase tracking-wider">
-                Fecha
-              </th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-lime-900 uppercase tracking-wider">
-                Tipo
-              </th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-lime-900 uppercase tracking-wider">
-                Variedad
-              </th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-lime-900 uppercase tracking-wider">
-                Parcela
-              </th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-lime-900 uppercase tracking-wider">
-                Descripción
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-lime-200">
-            {trabajos.map((trabajo, indice) => (
-              <tr key={indice} className="hover:bg-lime-50 transition-colors duration-150">
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-lime-700">
-                  {trabajo.fecha}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  {/* Etiqueta de tipo de trabajo con colores según el tipo */}
-                  <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      trabajo.tipo === 'riego'
-                        ? 'bg-blue-100 text-blue-800' // riego: azul
-                        : trabajo.tipo === 'abonado'
-                        ? 'bg-amber-100 text-amber-800' // abonado: ámbar
-                        : trabajo.tipo === 'poda'
-                        ? 'bg-green-100 text-green-800' // poda: verde
-                        : trabajo.tipo === 'tratamiento'
-                        ? 'bg-orange-100 text-orange-800' // tratamiento: naranja
-                        : 'bg-gray-100 text-gray-800' // default
-                    }`}
-                  >
-                    {trabajo.tipo}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-lime-700">
-                  {trabajo.variedad}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-lime-700">
-                  {trabajo.parcela}
-                </td>
-                <td className="px-6 py-4 text-sm text-lime-600">
-                  {trabajo.descripcion || '-'}
-                </td>
+      {trabajos.length === 0 ? (
+        <p className="bg-white px-6 py-8 text-center text-lime-700">No hay trabajos con estos filtros.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead className="bg-lime-200">
+              <tr>
+                {COLUMNAS.map((columna) => (
+                  <th key={columna} className="px-6 py-3 text-left text-xs font-semibold uppercase text-lime-900">
+                    {columna}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-lime-100 bg-white">
+              {trabajos.map((trabajo) => (
+                <tr key={trabajo.id} className="hover:bg-lime-50">
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-lime-700">{trabajo.fecha}</td>
+                  <td className="whitespace-nowrap px-6 py-4">
+                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${COLORES_TIPO[trabajo.tipo]}`}>
+                      {trabajo.tipo}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-lime-700">{trabajo.variedad}</td>
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-lime-700">{trabajo.parcela}</td>
+                  <td className="px-6 py-4 text-sm text-lime-700">{trabajo.descripcion}</td>
+                  <td className="whitespace-nowrap px-6 py-4 text-sm">
+                    <button
+                      type="button"
+                      onClick={() => onEditar(trabajo)}
+                      className="mr-3 font-semibold text-lime-700 hover:underline"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onBorrar(trabajo)}
+                      className="font-semibold text-red-600 hover:underline"
+                    >
+                      Borrar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-      {/* Pie de tabla con resumen */}
-      <div className="px-6 py-4 border-t border-lime-200 bg-lime-100 flex items-center justify-between">
-        <span className="text-sm text-lime-700">
-          Total: {trabajos.length} {trabajos.length === 1 ? 'trabajo' : 'trabajos'}
-        </span>
-      </div>
-    </section>
+      <p className="px-6 py-4 text-sm text-lime-800">Total: {trabajos.length} trabajos</p>
+    </div>
   );
 }
