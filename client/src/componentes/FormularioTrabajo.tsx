@@ -2,7 +2,7 @@
 // Sirve para crear un trabajo nuevo (POST) o editar uno existente (PUT).
 
 import { useState, type FormEvent } from 'react';
-import type { Trabajo } from '../tipos/trabajo.ts';
+import type { Parcela, Trabajo } from '../tipos/trabajo.ts';
 import { URL_API_TRABAJOS, cabecerasConToken } from '../api';
 
 interface PropsFormulario {
@@ -16,11 +16,12 @@ interface PropsFormulario {
   token: string;
   // Se llama si la API responde que la sesión no es válida (401).
   onSesionCaducada: () => void;
+  // Parcelas de la finca para el desplegable (vienen de /api/parcelas).
+  parcelas: Parcela[];
 }
 
 // Opciones de los desplegables, tipadas a partir del tipo Trabajo.
 const TIPOS: Trabajo['tipo'][] = ['riego', 'abonado', 'poda', 'tratamiento'];
-const VARIEDADES: Trabajo['variedad'][] = ['Hass', 'Bacon'];
 
 // Fecha de hoy en formato AAAA-MM-DD.
 function fechaDeHoy(): string {
@@ -33,14 +34,15 @@ export default function FormularioTrabajo({
   onCancelar,
   token,
   onSesionCaducada,
+  parcelas,
 }: PropsFormulario) {
   const editando = trabajoInicial !== null;
 
   // Un estado por campo. Si estamos editando, se rellenan con los datos del trabajo.
   const [fecha, setFecha] = useState<string>(trabajoInicial?.fecha ?? fechaDeHoy());
   const [tipo, setTipo] = useState<Trabajo['tipo']>(trabajoInicial?.tipo ?? 'riego');
-  const [variedad, setVariedad] = useState<Trabajo['variedad']>(trabajoInicial?.variedad ?? 'Hass');
-  const [parcela, setParcela] = useState<string>(trabajoInicial?.parcela ?? '');
+  // Se guarda el id de la parcela: la variedad ya va con la parcela.
+  const [parcelaId, setParcelaId] = useState<string>(trabajoInicial?.parcelaId ?? parcelas[0]?.id ?? '');
   const [descripcion, setDescripcion] = useState<string>(trabajoInicial?.descripcion ?? '');
 
   const [enviando, setEnviando] = useState<boolean>(false);
@@ -51,8 +53,8 @@ export default function FormularioTrabajo({
     evento.preventDefault();
 
     // Validación sencilla antes de llamar a la API.
-    if (parcela.trim() === '' || descripcion.trim() === '') {
-      setErrorMensaje('Rellena la parcela y la descripción.');
+    if (parcelaId === '' || descripcion.trim() === '') {
+      setErrorMensaje('Elige una parcela y rellena la descripción.');
       return;
     }
 
@@ -68,8 +70,7 @@ export default function FormularioTrabajo({
         body: JSON.stringify({
           fecha,
           tipo,
-          variedad,
-          parcela: parcela.trim(),
+          parcelaId,
           descripcion: descripcion.trim(),
         }),
       });
@@ -90,7 +91,6 @@ export default function FormularioTrabajo({
 
       // En modo crear limpiamos los campos de texto para el siguiente trabajo.
       if (!editando) {
-        setParcela('');
         setDescripcion('');
       }
     } catch (error: unknown) {
@@ -135,31 +135,16 @@ export default function FormularioTrabajo({
           </select>
         </label>
 
-        <label className="text-sm text-lime-800">
-          Variedad
-          <select
-            value={variedad}
-            onChange={(e) => setVariedad(e.target.value as Trabajo['variedad'])}
-            className={claseCampo}
-          >
-            {VARIEDADES.map((v) => (
-              <option key={v} value={v}>
-                {v}
+        <label className="text-sm text-lime-800 md:col-span-2">
+          Parcela
+          <select value={parcelaId} onChange={(e) => setParcelaId(e.target.value)} className={claseCampo}>
+            {parcelas.length === 0 && <option value="">No hay parcelas: crea una primero</option>}
+            {parcelas.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre} · {p.variedad}
               </option>
             ))}
           </select>
-        </label>
-
-        <label className="text-sm text-lime-800">
-          Parcela
-          <input
-            type="text"
-            value={parcela}
-            onChange={(e) => setParcela(e.target.value)}
-            maxLength={50}
-            placeholder="Bancal 1"
-            className={claseCampo}
-          />
         </label>
       </div>
 

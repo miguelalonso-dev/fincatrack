@@ -1,12 +1,13 @@
 // Componente principal de FincaTrack.
-// Carga los trabajos, gestiona el login, crear/editar/borrar, filtros y resumen del mes.
+// Carga los trabajos y las parcelas, gestiona el login, crear/editar/borrar, filtros y resumen del mes.
 
 import { useEffect, useState } from 'react';
-import type { Trabajo } from './tipos/trabajo.ts';
-import { URL_API_TRABAJOS, borrarToken, cabecerasConToken, guardarToken, leerToken } from './api';
+import type { Parcela, Trabajo } from './tipos/trabajo.ts';
+import { URL_API_PARCELAS, URL_API_TRABAJOS, borrarToken, cabecerasConToken, guardarToken, leerToken } from './api';
 import ListaTrabajos from './componentes/ListaTrabajos';
 import FormularioTrabajo from './componentes/FormularioTrabajo';
 import FormularioLogin from './componentes/FormularioLogin';
+import SeccionParcelas from './componentes/SeccionParcelas';
 
 const TIPOS: Trabajo['tipo'][] = ['riego', 'abonado', 'poda', 'tratamiento'];
 const VARIEDADES: Trabajo['variedad'][] = ['Hass', 'Bacon'];
@@ -19,6 +20,7 @@ export default function App() {
   const [cargando, setCargando] = useState<boolean>(true);
   const [errorMensaje, setErrorMensaje] = useState<string | null>(null);
   const [trabajos, setTrabajos] = useState<Trabajo[]>([]);
+  const [parcelas, setParcelas] = useState<Parcela[]>([]);
 
   // Token de la sesión (null = no hay sesión iniciada). Se recupera si la pestaña sigue abierta.
   const [token, setToken] = useState<string | null>(() => leerToken());
@@ -29,17 +31,20 @@ export default function App() {
   // Filtros de la tabla.
   const [filtroTipo, setFiltroTipo] = useState<Trabajo['tipo'] | 'todos'>('todos');
   const [filtroVariedad, setFiltroVariedad] = useState<Trabajo['variedad'] | 'todas'>('todas');
+  const [filtroParcela, setFiltroParcela] = useState<string>('todas');
 
-  // Carga inicial de los trabajos desde la API.
+  // Carga inicial de los trabajos y las parcelas desde la API (las dos peticiones a la vez).
   useEffect(() => {
-    fetch(URL_API_TRABAJOS)
-      .then((respuesta) => {
-        if (!respuesta.ok) {
-          throw new Error(`Error ${respuesta.status} al pedir los trabajos`);
-        }
-        return respuesta.json() as Promise<Trabajo[]>;
+    async function pedir<T>(url: string, que: string): Promise<T> {
+      const respuesta = await fetch(url);
+      if (!respuesta.ok) throw new Error(`Error ${respuesta.status} al pedir ${que}`);
+      return respuesta.json() as Promise<T>;
+    }
+    Promise.all([pedir<Trabajo[]>(URL_API_TRABAJOS, 'los trabajos'), pedir<Parcela[]>(URL_API_PARCELAS, 'las parcelas')])
+      .then(([datosTrabajos, datosParcelas]) => {
+        setTrabajos(datosTrabajos);
+        setParcelas(datosParcelas);
       })
-      .then((datos) => setTrabajos(datos))
       .catch((error: unknown) => {
         setErrorMensaje(error instanceof Error ? error.message : 'Error desconocido');
       })
@@ -70,6 +75,12 @@ export default function App() {
     setTrabajoEnEdicion(null);
   }
 
+  // Avisa y cierra la sesión cuando la API responde 401.
+  function sesionCaducada() {
+    window.alert('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+    cerrarSesion();
+  }
+
   // Borra un trabajo en la API y lo quita de la lista.
   async function borrarTrabajo(trabajo: Trabajo) {
     if (!token) return;
@@ -96,7 +107,8 @@ export default function App() {
   const trabajosFiltrados = trabajos.filter(
     (t) =>
       (filtroTipo === 'todos' || t.tipo === filtroTipo) &&
-      (filtroVariedad === 'todas' || t.variedad === filtroVariedad),
+      (filtroVariedad === 'todas' || t.variedad === filtroVariedad) &&
+      (filtroParcela === 'todas' || t.parcelaId === filtroParcela),
   );
 
   // Resumen: trabajos del mes actual (AAAA-MM).
@@ -159,14 +171,26 @@ export default function App() {
             onGuardado={manejarGuardado}
             onCancelar={() => setTrabajoEnEdicion(null)}
             token={token}
-            onSesionCaducada={() => {
-              window.alert('Tu sesión ha caducado. Vuelve a iniciar sesión.');
-              cerrarSesion();
-            }}
+            onSesionCaducada={sesionCaducada}
+            parcelas={parcelas}
           />
         ) : (
           <FormularioLogin onLogin={manejarLogin} />
         )}
+
+        <SeccionParcelas
+          parcelas={parcelas}
+          trabajos={trabajos}
+          token={token}
+          onCreada={(nueva) =>
+            setParcelas((anteriores) => [...anteriores, nueva].sort((a, b) => a.nombre.localeCompare(b.nombre)))
+          }
+          onBorrada={(id) => {
+            setParcelas((anteriores) => anteriores.filter((p) => p.id !== id));
+            if (filtroParcela === id) setFiltroParcela('todas');
+          }}
+          onSesionCaducada={sesionCaducada}
+        />
 
         <section className="mb-4 flex flex-wrap gap-4">
           <label className="text-sm text-lime-800">
@@ -196,6 +220,18 @@ export default function App() {
               {VARIEDADES.map((v) => (
                 <option key={v} value={v}>
                   {v}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-sm text-lime-800">
+            Parcela
+            <select value={filtroParcela} onChange={(e) => setFiltroParcela(e.target.value)} className={CLASE_SELECT}>
+              <option value="todas">Todas</option>
+              {parcelas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nombre}
                 </option>
               ))}
             </select>

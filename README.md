@@ -15,10 +15,42 @@ App fullstack para registrar los trabajos de una finca de aguacates (riego, abon
 
 ## Funcionalidades
 
-- Consultar los trabajos (público)
+- Consultar los trabajos y las parcelas (público)
 - Crear, editar y borrar trabajos (solo con sesión iniciada)
-- Filtros por tipo y variedad
+- Gestión de parcelas: añadir y borrar (no se puede borrar una parcela con trabajos)
+- Filtros por tipo, variedad y parcela
 - Resumen de trabajos del mes
+
+## Base de datos
+
+Dos tablas relacionadas (relación 1 a N: una parcela tiene muchos trabajos):
+
+~~~text
+parcelas                         trabajos
+---------------------------      ---------------------------------
+id          uuid  PK  <-------+  id            uuid  PK
+nombre      varchar(50) UNIQUE |  tipo          text  (riego, abonado, poda, tratamiento)
+variedad    text (Hass, Bacon) |  fecha         date
+num_arboles integer            +- parcela_id    uuid  FK -> parcelas.id (ON DELETE RESTRICT)
+creado_en   timestamptz           descripcion   varchar(300)
+                                  creado_en / actualizado_en  timestamptz
+~~~
+
+- **Clave foránea:** cada trabajo pertenece a una parcela que existe; no se puede borrar una parcela con trabajos.
+- **Normalización:** la variedad se guarda en la parcela, no repetida en cada trabajo.
+- **Índices:** `fecha`, `tipo` y `parcela_id`, las columnas por las que se ordena y filtra.
+
+### Migraciones
+
+Los cambios de estructura están versionados en `server/src/datos/migraciones.ts`
+(1 tabla trabajos, 2 tabla parcelas + clave foránea, 3 índices, 4 datos de ejemplo).
+La tabla `migraciones` guarda cuáles se han aplicado, para no repetirlas.
+Se aplican solas al arrancar la API, o a mano:
+
+~~~powershell
+cd server
+npm run db:migrar
+~~~
 
 ## Seguridad
 
@@ -87,7 +119,8 @@ cd server
 npm test
 ~~~
 
-18 pruebas que comprueban el CRUD, el login, la validación de datos, las cabeceras de seguridad y CORS.
+33 pruebas que comprueban el CRUD, el login, la validación de datos, las cabeceras de seguridad, CORS,
+las parcelas y las migraciones (estas últimas contra un Postgres real en memoria con PGlite).
 
 ## Posibles mejoras
 

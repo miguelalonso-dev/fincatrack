@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { rutasTrabajos } from './rutas/trabajos.js';
 import { rutasLogin } from './rutas/login.js';
+import { rutasParcelas } from './rutas/parcelas.js';
 import { tipoAlmacen } from './datos/almacen.js';
 
 const PUERTO = Number(process.env.PORT) || 3001;
@@ -47,6 +48,7 @@ app.get('/api/salud', (_req, res) => {
 });
 
 app.use('/api/login', rutasLogin);
+app.use('/api/parcelas', rutasParcelas);
 app.use('/api/trabajos', rutasTrabajos);
 
 // Cualquier otra ruta de la API no existe.

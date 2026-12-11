@@ -7,15 +7,16 @@ import {
   crearTrabajo,
   eliminarTrabajo,
   listarTrabajos,
+  obtenerParcela,
   obtenerTrabajo,
 } from '../datos/almacen.js';
 import { TIPOS_TRABAJO, VARIEDADES, type DatosTrabajo } from '../tipos/trabajo.js';
+import { FORMATO_UUID } from './validacion.js';
 import { requiereLogin } from '../seguridad/autenticacion.js';
 
 export const rutasTrabajos = Router();
 
-// Longitud máxima de los textos (evita que llenen la memoria con textos enormes).
-const MAX_PARCELA = 50;
+// Longitud máxima de la descripción (evita que llenen la base de datos con textos enormes).
 const MAX_DESCRIPCION = 300;
 
 // Número máximo de trabajos guardados (evita que llenen la memoria creando miles).
@@ -31,16 +32,11 @@ function validarTrabajo(cuerpo: unknown): ResultadoValidacion {
   if (!TIPOS_TRABAJO.includes(c.tipo as never)) {
     errores.push(`"tipo" debe ser uno de: ${TIPOS_TRABAJO.join(', ')}`);
   }
-  if (!VARIEDADES.includes(c.variedad as never)) {
-    errores.push(`"variedad" debe ser una de: ${VARIEDADES.join(', ')}`);
-  }
   if (typeof c.fecha !== 'string' || !esFechaValida(c.fecha)) {
     errores.push('"fecha" debe tener el formato AAAA-MM-DD y ser una fecha real');
   }
-  if (typeof c.parcela !== 'string' || c.parcela.trim() === '') {
-    errores.push('"parcela" es obligatoria');
-  } else if (c.parcela.trim().length > MAX_PARCELA) {
-    errores.push(`"parcela" no puede tener más de ${MAX_PARCELA} caracteres`);
+  if (typeof c.parcelaId !== 'string' || !FORMATO_UUID.test(c.parcelaId)) {
+    errores.push('"parcelaId" es obligatorio y debe ser el id de una parcela');
   }
   if (c.descripcion !== undefined && typeof c.descripcion !== 'string') {
     errores.push('"descripcion" debe ser texto');
@@ -54,16 +50,12 @@ function validarTrabajo(cuerpo: unknown): ResultadoValidacion {
     ok: true,
     datos: {
       tipo: c.tipo as DatosTrabajo['tipo'],
-      variedad: c.variedad as DatosTrabajo['variedad'],
       fecha: c.fecha as string,
-      parcela: (c.parcela as string).trim(),
+      parcelaId: c.parcelaId as string,
       descripcion: ((c.descripcion as string | undefined) ?? '').trim(),
     },
   };
 }
-
-// Los id son UUID: si el formato no es válido, ni siquiera consultamos la base de datos.
-const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function esFechaValida(texto: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
@@ -71,11 +63,22 @@ function esFechaValida(texto: string): boolean {
   return !Number.isNaN(fecha.getTime()) && fecha.toISOString().startsWith(texto);
 }
 
-// GET /api/trabajos?tipo=riego&variedad=Hass
+/** Comprueba que la parcela del trabajo existe (integridad referencial). */
+async function parcelaExiste(datos: DatosTrabajo): Promise<boolean> {
+  return (await obtenerParcela(datos.parcelaId)) !== undefined;
+}
+
+// GET /api/trabajos?tipo=riego&variedad=Hass&parcelaId=...
 rutasTrabajos.get('/', async (req: Request, res: Response) => {
-  const tipo = typeof req.query.tipo === 'string' ? req.query.tipo : undefined;
-  const variedad = typeof req.query.variedad === 'string' ? req.query.variedad : undefined;
-  res.json(await listarTrabajos({ tipo, variedad }));
+  const tipo =
+    typeof req.query.tipo === 'string' && TIPOS_TRABAJO.includes(req.query.tipo as never) ? req.query.tipo : undefined;
+  const variedad =
+    typeof req.query.variedad === 'string' && VARIEDADES.includes(req.query.variedad as never)
+      ? req.query.variedad
+      : undefined;
+  const parcelaId =
+    typeof req.query.parcelaId === 'string' && FORMATO_UUID.test(req.query.parcelaId) ? req.query.parcelaId : undefined;
+  res.json(await listarTrabajos({ tipo, variedad, parcelaId }));
 });
 
 // GET /api/trabajos/:id
@@ -95,6 +98,10 @@ rutasTrabajos.post('/', requiereLogin, async (req: Request, res: Response) => {
     res.status(400).json({ error: 'Datos no válidos', detalles: resultado.errores });
     return;
   }
+  if (!(await parcelaExiste(resultado.datos))) {
+    res.status(400).json({ error: 'Datos no válidos', detalles: ['La parcela no existe'] });
+    return;
+  }
   if ((await contarTrabajos()) >= MAX_TRABAJOS) {
     res.status(507).json({ error: `Se ha alcanzado el máximo de ${MAX_TRABAJOS} trabajos` });
     return;
@@ -107,6 +114,10 @@ rutasTrabajos.put('/:id', requiereLogin, async (req: Request<{ id: string }>, re
   const resultado = validarTrabajo(req.body);
   if (!resultado.ok) {
     res.status(400).json({ error: 'Datos no válidos', detalles: resultado.errores });
+    return;
+  }
+  if (!(await parcelaExiste(resultado.datos))) {
+    res.status(400).json({ error: 'Datos no válidos', detalles: ['La parcela no existe'] });
     return;
   }
   const trabajo = FORMATO_UUID.test(req.params.id)

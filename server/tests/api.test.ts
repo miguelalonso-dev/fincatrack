@@ -9,11 +9,11 @@ const PASSWORD = 'ContraseñaDeLosTests2026';
 let app: Express;
 let token: string;
 
+// parcelaId se rellena en beforeAll con el id de una parcela de ejemplo ("Bancal 1").
 const trabajoValido = {
   tipo: 'riego',
-  variedad: 'Hass',
   fecha: '2026-12-10',
-  parcela: 'Bancal de prueba',
+  parcelaId: '',
   descripcion: 'Creado por los tests',
 };
 
@@ -30,6 +30,9 @@ beforeAll(async () => {
 
   const respuesta = await request(app).post('/api/login').send({ usuario: 'tester', password: PASSWORD });
   token = respuesta.body.token;
+
+  const parcelas = await request(app).get('/api/parcelas');
+  trabajoValido.parcelaId = parcelas.body.find((p: { nombre: string }) => p.nombre === 'Bancal 1').id;
 });
 
 describe('Funcionalidad', () => {
@@ -55,7 +58,8 @@ describe('Funcionalidad', () => {
 
     const creado = await request(app).post('/api/trabajos').set(auth).send(trabajoValido);
     expect(creado.status).toBe(201);
-    expect(creado.body.parcela).toBe('Bancal de prueba');
+    expect(creado.body.parcela).toBe('Bancal 1');
+    expect(creado.body.variedad).toBe('Hass');
 
     const editado = await request(app)
       .put(`/api/trabajos/${creado.body.id}`)
@@ -113,7 +117,7 @@ describe('Seguridad: datos de entrada', () => {
   });
 
   it('rechaza textos demasiado largos', async () => {
-    const r = await request(app).post('/api/trabajos').set(auth()).send({ ...trabajoValido, parcela: 'A'.repeat(51) });
+    const r = await request(app).post('/api/trabajos').set(auth()).send({ ...trabajoValido, descripcion: 'A'.repeat(301) });
     expect(r.status).toBe(400);
   });
 
@@ -139,6 +143,60 @@ describe('Seguridad: datos de entrada', () => {
     expect(r.status).toBe(201);
     expect(r.body.id).not.toBe('inventado');
     await request(app).delete(`/api/trabajos/${r.body.id}`).set(auth());
+  });
+});
+
+describe('Parcelas y relación con trabajos', () => {
+  const auth = () => ({ Authorization: `Bearer ${token}` });
+
+  it('lista las parcelas de la finca', async () => {
+    const r = await request(app).get('/api/parcelas');
+    expect(r.status).toBe(200);
+    expect(r.body.map((p: { nombre: string }) => p.nombre)).toEqual(['Bancal 1', 'Bancal 2', 'Bancal 3', 'Bancal 4']);
+  });
+
+  it('no deja crear un trabajo en una parcela que no existe', async () => {
+    const r = await request(app)
+      .post('/api/trabajos')
+      .set(auth())
+      .send({ ...trabajoValido, parcelaId: '00000000-0000-4000-8000-000000000000' });
+    expect(r.status).toBe(400);
+  });
+
+  it('filtra los trabajos por parcela', async () => {
+    const r = await request(app).get(`/api/trabajos?parcelaId=${trabajoValido.parcelaId}`);
+    expect(r.body.length).toBeGreaterThan(0);
+    expect(r.body.every((t: { parcela: string }) => t.parcela === 'Bancal 1')).toBe(true);
+  });
+
+  it('no deja crear parcelas sin sesión', async () => {
+    const r = await request(app).post('/api/parcelas').send({ nombre: 'Bancal 5', variedad: 'Hass', numArboles: 10 });
+    expect(r.status).toBe(401);
+  });
+
+  it('crea y borra una parcela sin trabajos', async () => {
+    const creada = await request(app)
+      .post('/api/parcelas')
+      .set(auth())
+      .send({ nombre: 'Bancal 5', variedad: 'Bacon', numArboles: 10 });
+    expect(creada.status).toBe(201);
+    const borrada = await request(app).delete(`/api/parcelas/${creada.body.id}`).set(auth());
+    expect(borrada.status).toBe(204);
+  });
+
+  it('no deja repetir el nombre de una parcela', async () => {
+    const r = await request(app).post('/api/parcelas').set(auth()).send({ nombre: 'Bancal 1', variedad: 'Hass', numArboles: 5 });
+    expect(r.status).toBe(409);
+  });
+
+  it('no deja borrar una parcela que tiene trabajos', async () => {
+    const r = await request(app).delete(`/api/parcelas/${trabajoValido.parcelaId}`).set(auth());
+    expect(r.status).toBe(409);
+  });
+
+  it('rechaza un número de árboles no válido', async () => {
+    const r = await request(app).post('/api/parcelas').set(auth()).send({ nombre: 'Bancal X', variedad: 'Hass', numArboles: -3 });
+    expect(r.status).toBe(400);
   });
 });
 

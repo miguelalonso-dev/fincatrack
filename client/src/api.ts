@@ -6,6 +6,7 @@ const BASE = import.meta.env.VITE_API_URL ?? '';
 
 export const URL_API_TRABAJOS = `${BASE}/api/trabajos`;
 export const URL_API_LOGIN = `${BASE}/api/login`;
+export const URL_API_PARCELAS = `${BASE}/api/parcelas`;
 
 const CLAVE_TOKEN = 'fincatrack_token';
 
