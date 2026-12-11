@@ -3,7 +3,7 @@
 
 import { useState, type FormEvent } from 'react';
 import type { Trabajo } from '../tipos/trabajo.ts';
-import { URL_API_TRABAJOS } from '../api';
+import { URL_API_TRABAJOS, cabecerasConToken } from '../api';
 
 interface PropsFormulario {
   // Si llega un trabajo, el formulario está en modo edición; si es null, en modo crear.
@@ -12,6 +12,10 @@ interface PropsFormulario {
   onGuardado: (trabajo: Trabajo) => void;
   // Se llama al pulsar "Cancelar" en modo edición.
   onCancelar: () => void;
+  // Token de la sesión, necesario para que la API acepte crear o editar.
+  token: string;
+  // Se llama si la API responde que la sesión no es válida (401).
+  onSesionCaducada: () => void;
 }
 
 // Opciones de los desplegables, tipadas a partir del tipo Trabajo.
@@ -23,7 +27,13 @@ function fechaDeHoy(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export default function FormularioTrabajo({ trabajoInicial, onGuardado, onCancelar }: PropsFormulario) {
+export default function FormularioTrabajo({
+  trabajoInicial,
+  onGuardado,
+  onCancelar,
+  token,
+  onSesionCaducada,
+}: PropsFormulario) {
   const editando = trabajoInicial !== null;
 
   // Un estado por campo. Si estamos editando, se rellenan con los datos del trabajo.
@@ -54,7 +64,7 @@ export default function FormularioTrabajo({ trabajoInicial, onGuardado, onCancel
       const url = editando ? `${URL_API_TRABAJOS}/${trabajoInicial.id}` : URL_API_TRABAJOS;
       const respuesta = await fetch(url, {
         method: editando ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: cabecerasConToken(token),
         body: JSON.stringify({
           fecha,
           tipo,
@@ -64,8 +74,15 @@ export default function FormularioTrabajo({ trabajoInicial, onGuardado, onCancel
         }),
       });
 
+      if (respuesta.status === 401) {
+        onSesionCaducada();
+        return;
+      }
       if (!respuesta.ok) {
-        throw new Error(`Error ${respuesta.status} al guardar el trabajo`);
+        const datos = (await respuesta.json().catch(() => ({}))) as { detalles?: string[]; error?: string };
+        throw new Error(
+          datos.detalles?.join('. ') ?? datos.error ?? `Error ${respuesta.status} al guardar el trabajo`,
+        );
       }
 
       const trabajoGuardado = (await respuesta.json()) as Trabajo;
@@ -95,7 +112,12 @@ export default function FormularioTrabajo({ trabajoInicial, onGuardado, onCancel
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <label className="text-sm text-lime-800">
           Fecha
-          <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={claseCampo} />
+          <input
+            type="date"
+            value={fecha}
+            onChange={(e) => setFecha(e.target.value)}
+            className={claseCampo}
+          />
         </label>
 
         <label className="text-sm text-lime-800">
@@ -106,7 +128,9 @@ export default function FormularioTrabajo({ trabajoInicial, onGuardado, onCancel
             className={claseCampo}
           >
             {TIPOS.map((t) => (
-              <option key={t} value={t}>{t}</option>
+              <option key={t} value={t}>
+                {t}
+              </option>
             ))}
           </select>
         </label>
@@ -119,7 +143,9 @@ export default function FormularioTrabajo({ trabajoInicial, onGuardado, onCancel
             className={claseCampo}
           >
             {VARIEDADES.map((v) => (
-              <option key={v} value={v}>{v}</option>
+              <option key={v} value={v}>
+                {v}
+              </option>
             ))}
           </select>
         </label>
@@ -130,6 +156,7 @@ export default function FormularioTrabajo({ trabajoInicial, onGuardado, onCancel
             type="text"
             value={parcela}
             onChange={(e) => setParcela(e.target.value)}
+            maxLength={50}
             placeholder="Bancal 1"
             className={claseCampo}
           />
@@ -142,6 +169,7 @@ export default function FormularioTrabajo({ trabajoInicial, onGuardado, onCancel
           type="text"
           value={descripcion}
           onChange={(e) => setDescripcion(e.target.value)}
+          maxLength={300}
           placeholder="Riego por goteo, 2 horas"
           className={claseCampo}
         />

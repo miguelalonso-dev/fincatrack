@@ -8,13 +8,15 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "generar-hash": "tsx scripts/generar-hash.ts"
   },
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
-    "helmet": "^9.0.0"
+    "helmet": "^9.0.0",
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

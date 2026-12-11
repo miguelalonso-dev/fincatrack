@@ -1,11 +1,12 @@
 // Componente principal de FincaTrack.
-// Carga los trabajos, gestiona crear/editar/borrar, filtros y resumen del mes.
+// Carga los trabajos, gestiona el login, crear/editar/borrar, filtros y resumen del mes.
 
 import { useEffect, useState } from 'react';
 import type { Trabajo } from './tipos/trabajo.ts';
-import { URL_API_TRABAJOS } from './api';
+import { URL_API_TRABAJOS, borrarToken, cabecerasConToken, guardarToken, leerToken } from './api';
 import ListaTrabajos from './componentes/ListaTrabajos';
 import FormularioTrabajo from './componentes/FormularioTrabajo';
+import FormularioLogin from './componentes/FormularioLogin';
 
 const TIPOS: Trabajo['tipo'][] = ['riego', 'abonado', 'poda', 'tratamiento'];
 const VARIEDADES: Trabajo['variedad'][] = ['Hass', 'Bacon'];
@@ -18,6 +19,9 @@ export default function App() {
   const [cargando, setCargando] = useState<boolean>(true);
   const [errorMensaje, setErrorMensaje] = useState<string | null>(null);
   const [trabajos, setTrabajos] = useState<Trabajo[]>([]);
+
+  // Token de la sesión (null = no hay sesión iniciada). Se recupera si la pestaña sigue abierta.
+  const [token, setToken] = useState<string | null>(() => leerToken());
 
   // Trabajo que se está editando (null = formulario en modo crear).
   const [trabajoEnEdicion, setTrabajoEnEdicion] = useState<Trabajo | null>(null);
@@ -53,11 +57,33 @@ export default function App() {
     setTrabajoEnEdicion(null);
   }
 
+  // Guarda el token al iniciar sesión.
+  function manejarLogin(nuevoToken: string) {
+    guardarToken(nuevoToken);
+    setToken(nuevoToken);
+  }
+
+  // Cierra la sesión (también se usa si la API dice que el token ha caducado).
+  function cerrarSesion() {
+    borrarToken();
+    setToken(null);
+    setTrabajoEnEdicion(null);
+  }
+
   // Borra un trabajo en la API y lo quita de la lista.
   async function borrarTrabajo(trabajo: Trabajo) {
+    if (!token) return;
     if (!window.confirm(`¿Borrar el trabajo "${trabajo.descripcion}"?`)) return;
 
-    const respuesta = await fetch(`${URL_API_TRABAJOS}/${trabajo.id}`, { method: 'DELETE' });
+    const respuesta = await fetch(`${URL_API_TRABAJOS}/${trabajo.id}`, {
+      method: 'DELETE',
+      headers: cabecerasConToken(token),
+    });
+    if (respuesta.status === 401) {
+      window.alert('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+      cerrarSesion();
+      return;
+    }
     if (!respuesta.ok) {
       window.alert(`Error ${respuesta.status} al borrar el trabajo`);
       return;
@@ -99,8 +125,21 @@ export default function App() {
   return (
     <main className="flex min-h-screen justify-center bg-lime-50 p-4">
       <div className="w-full max-w-5xl py-10">
-        <h1 className="mb-2 text-4xl font-bold text-lime-900">FincaTrack</h1>
-        <p className="mb-6 text-xl text-lime-800">Registro de trabajos de la finca de aguacates</p>
+        <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="mb-2 text-4xl font-bold text-lime-900">FincaTrack</h1>
+            <p className="text-xl text-lime-800">Registro de trabajos de la finca de aguacates</p>
+          </div>
+          {token && (
+            <button
+              type="button"
+              onClick={cerrarSesion}
+              className="rounded-md border border-lime-700 px-4 py-2 text-sm font-semibold text-lime-800 hover:bg-lime-200"
+            >
+              Cerrar sesión
+            </button>
+          )}
+        </header>
 
         <section className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
           {TIPOS.map((tipo) => (
@@ -113,12 +152,21 @@ export default function App() {
           ))}
         </section>
 
-        <FormularioTrabajo
-          key={trabajoEnEdicion?.id ?? 'nuevo'}
-          trabajoInicial={trabajoEnEdicion}
-          onGuardado={manejarGuardado}
-          onCancelar={() => setTrabajoEnEdicion(null)}
-        />
+        {token ? (
+          <FormularioTrabajo
+            key={trabajoEnEdicion?.id ?? 'nuevo'}
+            trabajoInicial={trabajoEnEdicion}
+            onGuardado={manejarGuardado}
+            onCancelar={() => setTrabajoEnEdicion(null)}
+            token={token}
+            onSesionCaducada={() => {
+              window.alert('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+              cerrarSesion();
+            }}
+          />
+        ) : (
+          <FormularioLogin onLogin={manejarLogin} />
+        )}
 
         <section className="mb-4 flex flex-wrap gap-4">
           <label className="text-sm text-lime-800">
@@ -130,7 +178,9 @@ export default function App() {
             >
               <option value="todos">Todos</option>
               {TIPOS.map((t) => (
-                <option key={t} value={t}>{t}</option>
+                <option key={t} value={t}>
+                  {t}
+                </option>
               ))}
             </select>
           </label>
@@ -144,7 +194,9 @@ export default function App() {
             >
               <option value="todas">Todas</option>
               {VARIEDADES.map((v) => (
-                <option key={v} value={v}>{v}</option>
+                <option key={v} value={v}>
+                  {v}
+                </option>
               ))}
             </select>
           </label>
@@ -154,6 +206,7 @@ export default function App() {
           trabajos={trabajosFiltrados}
           onEditar={(trabajo) => setTrabajoEnEdicion(trabajo)}
           onBorrar={borrarTrabajo}
+          puedeEditar={token !== null}
         />
       </div>
     </main>

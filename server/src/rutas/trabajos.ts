@@ -9,6 +9,7 @@ import {
   obtenerTrabajo,
 } from '../datos/almacen.js';
 import { TIPOS_TRABAJO, VARIEDADES, type DatosTrabajo } from '../tipos/trabajo.js';
+import { requiereLogin } from '../seguridad/autenticacion.js';
 
 export const rutasTrabajos = Router();
 
@@ -83,8 +84,8 @@ rutasTrabajos.get('/:id', (req: Request<{ id: string }>, res: Response) => {
   res.json(trabajo);
 });
 
-// POST /api/trabajos
-rutasTrabajos.post('/', (req: Request, res: Response) => {
+// POST /api/trabajos  (solo con sesión iniciada)
+rutasTrabajos.post('/', requiereLogin, (req: Request, res: Response) => {
   const resultado = validarTrabajo(req.body);
   if (!resultado.ok) {
     res.status(400).json({ error: 'Datos no válidos', detalles: resultado.errores });
@@ -97,8 +98,8 @@ rutasTrabajos.post('/', (req: Request, res: Response) => {
   res.status(201).json(crearTrabajo(resultado.datos));
 });
 
-// PUT /api/trabajos/:id  (sustituye todos los datos editables del trabajo)
-rutasTrabajos.put('/:id', (req: Request<{ id: string }>, res: Response) => {
+// PUT /api/trabajos/:id  (solo con sesión iniciada; sustituye todos los datos editables)
+rutasTrabajos.put('/:id', requiereLogin, (req: Request<{ id: string }>, res: Response) => {
   const resultado = validarTrabajo(req.body);
   if (!resultado.ok) {
     res.status(400).json({ error: 'Datos no válidos', detalles: resultado.errores });
@@ -112,8 +113,8 @@ rutasTrabajos.put('/:id', (req: Request<{ id: string }>, res: Response) => {
   res.json(trabajo);
 });
 
-// DELETE /api/trabajos/:id
-rutasTrabajos.delete('/:id', (req: Request<{ id: string }>, res: Response) => {
+// DELETE /api/trabajos/:id  (solo con sesión iniciada)
+rutasTrabajos.delete('/:id', requiereLogin, (req: Request<{ id: string }>, res: Response) => {
   if (!eliminarTrabajo(req.params.id)) {
     res.status(404).json({ error: 'Trabajo no encontrado' });
     return;

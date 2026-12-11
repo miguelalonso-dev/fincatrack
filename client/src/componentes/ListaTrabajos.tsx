@@ -7,6 +7,8 @@ interface PropsLista {
   trabajos: Trabajo[];
   onEditar: (trabajo: Trabajo) => void;
   onBorrar: (trabajo: Trabajo) => void;
+  // Si es false (sin sesión iniciada) no se muestran los botones de editar y borrar.
+  puedeEditar: boolean;
 }
 
 // Color de la etiqueta según el tipo de trabajo.
@@ -18,9 +20,11 @@ const COLORES_TIPO: Record<Trabajo['tipo'], string> = {
   tratamiento: 'bg-orange-100 text-orange-800',
 };
 
-const COLUMNAS = ['Fecha', 'Tipo', 'Variedad', 'Parcela', 'Descripción', 'Acciones'];
+const COLUMNAS = ['Fecha', 'Tipo', 'Variedad', 'Parcela', 'Descripción'];
 
-export default function ListaTrabajos({ trabajos, onEditar, onBorrar }: PropsLista) {
+export default function ListaTrabajos({ trabajos, onEditar, onBorrar, puedeEditar }: PropsLista) {
+  const columnas = puedeEditar ? [...COLUMNAS, 'Acciones'] : COLUMNAS;
+
   return (
     <div className="overflow-hidden rounded-lg bg-lime-100 shadow-sm">
       <h2 className="px-6 py-4 text-xl font-bold text-lime-900">Trabajos registrados</h2>
@@ -32,8 +36,11 @@ export default function ListaTrabajos({ trabajos, onEditar, onBorrar }: PropsLis
           <table className="min-w-full">
             <thead className="bg-lime-200">
               <tr>
-                {COLUMNAS.map((columna) => (
-                  <th key={columna} className="px-6 py-3 text-left text-xs font-semibold uppercase text-lime-900">
+                {columnas.map((columna) => (
+                  <th
+                    key={columna}
+                    className="px-6 py-3 text-left text-xs font-semibold uppercase text-lime-900"
+                  >
                     {columna}
                   </th>
                 ))}
@@ -44,29 +51,33 @@ export default function ListaTrabajos({ trabajos, onEditar, onBorrar }: PropsLis
                 <tr key={trabajo.id} className="hover:bg-lime-50">
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-lime-700">{trabajo.fecha}</td>
                   <td className="whitespace-nowrap px-6 py-4">
-                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${COLORES_TIPO[trabajo.tipo]}`}>
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${COLORES_TIPO[trabajo.tipo]}`}
+                    >
                       {trabajo.tipo}
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-lime-700">{trabajo.variedad}</td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-lime-700">{trabajo.parcela}</td>
                   <td className="px-6 py-4 text-sm text-lime-700">{trabajo.descripcion}</td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm">
-                    <button
-                      type="button"
-                      onClick={() => onEditar(trabajo)}
-                      className="mr-3 font-semibold text-lime-700 hover:underline"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onBorrar(trabajo)}
-                      className="font-semibold text-red-600 hover:underline"
-                    >
-                      Borrar
-                    </button>
-                  </td>
+                  {puedeEditar && (
+                    <td className="whitespace-nowrap px-6 py-4 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => onEditar(trabajo)}
+                        className="mr-3 font-semibold text-lime-700 hover:underline"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onBorrar(trabajo)}
+                        className="font-semibold text-red-600 hover:underline"
+                      >
+                        Borrar
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

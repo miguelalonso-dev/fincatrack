@@ -6,6 +6,14 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { cargarDatosDeEjemplo } from './datos/almacen.js';
 import { rutasTrabajos } from './rutas/trabajos.js';
+import { rutasLogin } from './rutas/login.js';
+
+// En local, carga las variables secretas del archivo .env (en Vercel se configuran en el panel).
+try {
+  process.loadEnvFile();
+} catch {
+  // Si no hay archivo .env no pasa nada.
+}
 
 const PUERTO = Number(process.env.PORT) || 3001;
 
@@ -44,6 +52,7 @@ app.get('/api/salud', (_req, res) => {
   res.json({ estado: 'ok' });
 });
 
+app.use('/api/login', rutasLogin);
 app.use('/api/trabajos', rutasTrabajos);
 
 // Cualquier otra ruta de la API no existe.
@@ -51,7 +60,7 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Ruta no encontrada' });
 });
 
-// Manejo de errores: JSON mal formado, cuerpos demasiado grandes y errores inesperados.
+// Manejo de errores: JSON mal formado y errores inesperados.
 app.use((err: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
   if (err.type === 'entity.parse.failed') {
     res.status(400).json({ error: 'El cuerpo de la petición no es JSON válido' });
