@@ -3,9 +3,9 @@
 
 import { useEffect, useState } from 'react';
 import type { Trabajo } from './tipos/trabajo.ts';
-import { URL_API_TRABAJOS } from './api.ts';
-import ListaTrabajos from './componentes/ListaTrabajos.tsx';
-import FormularioTrabajo from './componentes/FormularioTrabajo.tsx';
+import { URL_API_TRABAJOS } from './api';
+import ListaTrabajos from './componentes/ListaTrabajos';
+import FormularioTrabajo from './componentes/FormularioTrabajo';
 
 const TIPOS: Trabajo['tipo'][] = ['riego', 'abonado', 'poda', 'tratamiento'];
 const VARIEDADES: Trabajo['variedad'][] = ['Hass', 'Bacon'];

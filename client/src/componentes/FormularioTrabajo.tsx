@@ -3,7 +3,7 @@
 
 import { useState, type FormEvent } from 'react';
 import type { Trabajo } from '../tipos/trabajo.ts';
-import { URL_API_TRABAJOS } from '../api.ts';
+import { URL_API_TRABAJOS } from '../api';
 
 interface PropsFormulario {
   // Si llega un trabajo, el formulario está en modo edición; si es null, en modo crear.
