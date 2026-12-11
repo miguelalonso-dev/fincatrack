@@ -1,12 +1,16 @@
 // Punto de entrada del servidor: configura Express y arranca la API.
 
 import express, { type NextFunction, type Request, type Response } from 'express';
+import cors from 'cors';
 import { cargarDatosDeEjemplo } from './datos/almacen.js';
 import { rutasTrabajos } from './rutas/trabajos.js';
 
 const PUERTO = Number(process.env.PORT) || 3001;
 
 const app = express();
+
+// Permite que la web (en otro dominio, como Vercel) pueda llamar a esta API.
+app.use(cors());
 
 // Interpreta los cuerpos JSON de las peticiones.
 app.use(express.json());
