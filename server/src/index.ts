@@ -1,19 +1,13 @@
 // Punto de entrada del servidor: configura Express y arranca la API.
 
+import './cargarEntorno.js';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
-import { cargarDatosDeEjemplo } from './datos/almacen.js';
 import { rutasTrabajos } from './rutas/trabajos.js';
 import { rutasLogin } from './rutas/login.js';
-
-// En local, carga las variables secretas del archivo .env (en Vercel se configuran en el panel).
-try {
-  process.loadEnvFile();
-} catch {
-  // Si no hay archivo .env no pasa nada.
-}
+import { tipoAlmacen } from './datos/almacen.js';
 
 const PUERTO = Number(process.env.PORT) || 3001;
 
@@ -49,7 +43,7 @@ app.use(express.json({ limit: '10kb' }));
 
 // Comprobación rápida de que el servidor está vivo.
 app.get('/api/salud', (_req, res) => {
-  res.json({ estado: 'ok' });
+  res.json({ estado: 'ok', almacen: tipoAlmacen });
 });
 
 app.use('/api/login', rutasLogin);
@@ -74,8 +68,11 @@ app.use((err: Error & { type?: string }, _req: Request, res: Response, _next: Ne
   res.status(500).json({ error: 'Error interno del servidor' });
 });
 
-cargarDatosDeEjemplo();
+// En las pruebas automáticas no arrancamos el servidor: los tests usan la app directamente.
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PUERTO, () => {
+    console.log(`FincaTrack API escuchando en http://localhost:${PUERTO}`);
+  });
+}
 
-app.listen(PUERTO, () => {
-  console.log(`FincaTrack API escuchando en http://localhost:${PUERTO}`);
-});
+export default app;

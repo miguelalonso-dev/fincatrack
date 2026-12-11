@@ -3,6 +3,7 @@
 import { Router, type Request, type Response } from 'express';
 import {
   actualizarTrabajo,
+  contarTrabajos,
   crearTrabajo,
   eliminarTrabajo,
   listarTrabajos,
@@ -61,6 +62,9 @@ function validarTrabajo(cuerpo: unknown): ResultadoValidacion {
   };
 }
 
+// Los id son UUID: si el formato no es válido, ni siquiera consultamos la base de datos.
+const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function esFechaValida(texto: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
   const fecha = new Date(`${texto}T00:00:00Z`);
@@ -68,15 +72,15 @@ function esFechaValida(texto: string): boolean {
 }
 
 // GET /api/trabajos?tipo=riego&variedad=Hass
-rutasTrabajos.get('/', (req: Request, res: Response) => {
+rutasTrabajos.get('/', async (req: Request, res: Response) => {
   const tipo = typeof req.query.tipo === 'string' ? req.query.tipo : undefined;
   const variedad = typeof req.query.variedad === 'string' ? req.query.variedad : undefined;
-  res.json(listarTrabajos({ tipo, variedad }));
+  res.json(await listarTrabajos({ tipo, variedad }));
 });
 
 // GET /api/trabajos/:id
-rutasTrabajos.get('/:id', (req: Request<{ id: string }>, res: Response) => {
-  const trabajo = obtenerTrabajo(req.params.id);
+rutasTrabajos.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
+  const trabajo = FORMATO_UUID.test(req.params.id) ? await obtenerTrabajo(req.params.id) : undefined;
   if (!trabajo) {
     res.status(404).json({ error: 'Trabajo no encontrado' });
     return;
@@ -85,27 +89,29 @@ rutasTrabajos.get('/:id', (req: Request<{ id: string }>, res: Response) => {
 });
 
 // POST /api/trabajos  (solo con sesión iniciada)
-rutasTrabajos.post('/', requiereLogin, (req: Request, res: Response) => {
+rutasTrabajos.post('/', requiereLogin, async (req: Request, res: Response) => {
   const resultado = validarTrabajo(req.body);
   if (!resultado.ok) {
     res.status(400).json({ error: 'Datos no válidos', detalles: resultado.errores });
     return;
   }
-  if (listarTrabajos().length >= MAX_TRABAJOS) {
+  if ((await contarTrabajos()) >= MAX_TRABAJOS) {
     res.status(507).json({ error: `Se ha alcanzado el máximo de ${MAX_TRABAJOS} trabajos` });
     return;
   }
-  res.status(201).json(crearTrabajo(resultado.datos));
+  res.status(201).json(await crearTrabajo(resultado.datos));
 });
 
 // PUT /api/trabajos/:id  (solo con sesión iniciada; sustituye todos los datos editables)
-rutasTrabajos.put('/:id', requiereLogin, (req: Request<{ id: string }>, res: Response) => {
+rutasTrabajos.put('/:id', requiereLogin, async (req: Request<{ id: string }>, res: Response) => {
   const resultado = validarTrabajo(req.body);
   if (!resultado.ok) {
     res.status(400).json({ error: 'Datos no válidos', detalles: resultado.errores });
     return;
   }
-  const trabajo = actualizarTrabajo(req.params.id, resultado.datos);
+  const trabajo = FORMATO_UUID.test(req.params.id)
+    ? await actualizarTrabajo(req.params.id, resultado.datos)
+    : undefined;
   if (!trabajo) {
     res.status(404).json({ error: 'Trabajo no encontrado' });
     return;
@@ -114,8 +120,8 @@ rutasTrabajos.put('/:id', requiereLogin, (req: Request<{ id: string }>, res: Res
 });
 
 // DELETE /api/trabajos/:id  (solo con sesión iniciada)
-rutasTrabajos.delete('/:id', requiereLogin, (req: Request<{ id: string }>, res: Response) => {
-  if (!eliminarTrabajo(req.params.id)) {
+rutasTrabajos.delete('/:id', requiereLogin, async (req: Request<{ id: string }>, res: Response) => {
+  if (!FORMATO_UUID.test(req.params.id) || !(await eliminarTrabajo(req.params.id))) {
     res.status(404).json({ error: 'Trabajo no encontrado' });
     return;
   }
