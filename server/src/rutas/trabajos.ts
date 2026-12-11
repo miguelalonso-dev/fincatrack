@@ -12,6 +12,13 @@ import { TIPOS_TRABAJO, VARIEDADES, type DatosTrabajo } from '../tipos/trabajo.j
 
 export const rutasTrabajos = Router();
 
+// Longitud máxima de los textos (evita que llenen la memoria con textos enormes).
+const MAX_PARCELA = 50;
+const MAX_DESCRIPCION = 300;
+
+// Número máximo de trabajos guardados (evita que llenen la memoria creando miles).
+const MAX_TRABAJOS = 500;
+
 type ResultadoValidacion = { ok: true; datos: DatosTrabajo } | { ok: false; errores: string[] };
 
 /** Comprueba el cuerpo de la petición y devuelve los datos limpios o la lista de errores. */
@@ -30,9 +37,13 @@ function validarTrabajo(cuerpo: unknown): ResultadoValidacion {
   }
   if (typeof c.parcela !== 'string' || c.parcela.trim() === '') {
     errores.push('"parcela" es obligatoria');
+  } else if (c.parcela.trim().length > MAX_PARCELA) {
+    errores.push(`"parcela" no puede tener más de ${MAX_PARCELA} caracteres`);
   }
   if (c.descripcion !== undefined && typeof c.descripcion !== 'string') {
     errores.push('"descripcion" debe ser texto');
+  } else if (typeof c.descripcion === 'string' && c.descripcion.trim().length > MAX_DESCRIPCION) {
+    errores.push(`"descripcion" no puede tener más de ${MAX_DESCRIPCION} caracteres`);
   }
 
   if (errores.length > 0) return { ok: false, errores };
@@ -77,6 +88,10 @@ rutasTrabajos.post('/', (req: Request, res: Response) => {
   const resultado = validarTrabajo(req.body);
   if (!resultado.ok) {
     res.status(400).json({ error: 'Datos no válidos', detalles: resultado.errores });
+    return;
+  }
+  if (listarTrabajos().length >= MAX_TRABAJOS) {
+    res.status(507).json({ error: `Se ha alcanzado el máximo de ${MAX_TRABAJOS} trabajos` });
     return;
   }
   res.status(201).json(crearTrabajo(resultado.datos));
